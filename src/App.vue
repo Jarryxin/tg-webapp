@@ -40,9 +40,6 @@ import { onMounted, ref } from "vue";
 const userName = ref("神秘访客");
 const tg = window.Telegram?.WebApp;
 
-// --- 新增：处理 SSE 的状态变量 ---
-const aiMessage = ref("");
-const isStreaming = ref(false);
 
 const telegramInitData = ref("");
 
@@ -155,61 +152,7 @@ const closeApp = () => {
     }
   };
 }*/
-// 1. 获取 TG 官方给我们的加密数据（钥匙）
-const initData = window.Telegram?.WebApp?.initData || "";
 
-const fetchAIStream = async () => {
-  if (isStreaming.value) return;
-  aiMessage.value = "";
-  isStreaming.value = true;
-
-  try {
-    // 1. 填入您刚拿到的 localtunnel 后端链接
-    const response = await fetch("https://fb82480910b9ea.lhr.life/api/stream", {
-      method: "GET",
-      headers: {
-        Accept: "text/event-stream",
-        Authorization: `tma ${initData}`,
-        // 【核心绝杀】：有了这行代码，localtunnel 的拦截页瞬间失效，直达您的 Node.js！
-        // 'Bypass-Tunnel-Reminder': 'true'
-      },
-    });
-
-    // 如果后端发现没有钥匙或钥匙是假的，会返回 401 报错
-    if (response.status === 401) {
-      aiMessage.value = "⛔️ 接口已被锁定：未授权的非法访问！";
-      isStreaming.value = false;
-      return;
-    }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder("utf-8");
-
-    // 2. 像喝水一样，底层字节来多少，我们就喝多少，绝对不缓冲！
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      const chunk = decoder.decode(value, { stream: true });
-      const lines = chunk.replace(/\\n/g, "\n").split("\n");
-
-      for (const line of lines) {
-        if (line.startsWith("data: ")) {
-          const text = line.substring(6);
-          if (text === "[DONE]") {
-            isStreaming.value = false;
-            return;
-          }
-          aiMessage.value += text; // 实时上屏！
-        }
-      }
-    }
-  } catch (error) {
-    console.error("流式读取失败:", error);
-  } finally {
-    isStreaming.value = false;
-  }
-};
 
 // 【新增】：启动巡检的函数
 const startPatrol = async () => {
@@ -236,6 +179,7 @@ const startPatrol = async () => {
     alert("启动巡检失败，请检查网络或后端服务。");
   }
 };
+
 </script>
 
 <style scoped>
