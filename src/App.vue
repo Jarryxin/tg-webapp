@@ -6,7 +6,29 @@
       >！
     </p>
 
-  <button @click="startPatrol" class="action-btn special">启动虚拟员工巡检</button>
+    <!-- 【新增！】：巡检配置模块 -->
+    <div class="chat-card">
+      <h3>⚙️ 虚拟员工巡检配置</h3>
+      <div style="text-align: left; margin-bottom: 15px;">
+        <label for="websiteUrl">巡检网站 URL:</label>
+        <input id="websiteUrl" v-model="configWebsiteToPatrol" placeholder="e.g., http://localhost:8080" class="config-input" />
+      </div>
+      <div style="text-align: left; margin-bottom: 15px;">
+        <label for="gitRepo">Git 仓库 URL (HTTPS):</label>
+        <input id="gitRepo" v-model="configGitRepoUrl" placeholder="e.g., https://github.com/your/repo.git" class="config-input" />
+      </div>
+      <div style="text-align: left; margin-bottom: 15px;">
+        <label for="gitLocalPath">本地 Git 仓库路径:</label>
+        <input id="gitLocalPath" v-model="configGitRepoLocalPath" placeholder="e.g., /path/to/your/repo" class="config-input" />
+      </div>
+      <div style="text-align: left; margin-bottom: 15px;">
+        <label for="githubPat">GitHub PAT (权限: repo):</label>
+        <input id="githubPat" type="password" v-model="configGithubPat" placeholder="ghp_xxx" class="config-input" />
+      </div>
+      <button @click="savePatrolConfig" class="action-btn config-btn">保存配置</button>
+    </div>
+
+    <button @click="startPatrol" class="action-btn special">启动虚拟员工巡检</button>
 
     <button @click="closeApp" class="action-btn secondary">关闭小程序</button>
   </div>
@@ -24,6 +46,61 @@ const isStreaming = ref(false);
 
 const telegramInitData = ref("");
 
+// 【新增！】：配置表单的绑定变量
+const configWebsiteToPatrol = ref('')
+const configGitRepoUrl = ref('')
+const configGithubPat = ref('')
+const configGitRepoLocalPath = ref('')
+
+// 【新增！】：保存配置的函数
+const savePatrolConfig = async () => {
+  if (!configWebsiteToPatrol.value || !configGitRepoUrl.value || !configGitRepoLocalPath.value) {
+    alert('⚠️ 请填写所有巡检配置项！')
+    return
+  }
+  try {
+    const response = await fetch('http://localhost:3000/api/config-patrol', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `tma ${telegramInitData.value}`
+      },
+      body: JSON.stringify({
+        websiteToPatrol: configWebsiteToPatrol.value,
+        gitRepoUrl: configGitRepoUrl.value,
+        githubPat: configGithubPat.value,
+        gitRepoLocalPath: configGitRepoLocalPath.value
+      })
+    })
+    const data = await response.json()
+    alert(data.message)
+  } catch (error) {
+    console.error('保存配置失败:', error)
+    alert('保存配置失败，请检查网络或后端服务。')
+  }
+}
+
+// 【新增！】：加载配置的函数 (在 onMounted 里调用)
+const loadPatrolConfig = async () => {
+  if (!telegramInitData.value) return; // 没拿到鉴权信息不加载
+  try {
+    const response = await fetch('http://localhost:3000/api/get-patrol-config', { // 稍后我们会新增这个 API
+      headers: {
+        'Authorization': `tma ${telegramInitData.value}`
+      }
+    });
+    const data = await response.json();
+    if (data.success) {
+      configWebsiteToPatrol.value = data.config.websiteToPatrol;
+      configGitRepoUrl.value = data.config.gitRepoUrl;
+      configGithubPat.value = data.config.githubPat;
+      configGitRepoLocalPath.value = data.config.gitRepoLocalPath;
+    }
+  } catch (error) {
+    console.warn('加载配置失败:', error);
+  }
+}
+
 onMounted(() => {
   if (tg) {
     tg.ready(); // 告诉 TG 客户端 App 已准备好
@@ -31,6 +108,7 @@ onMounted(() => {
     // 读取用户的 TG 昵称
     userName.value = tg.initDataUnsafe?.user?.first_name || "神秘访客";
     telegramInitData.value = tg.initData || "";
+    loadPatrolConfig()
   }
 });
 
@@ -260,5 +338,25 @@ const startPatrol = async () => {
   background: #e5e7eb;
   color: #4b5563;
   margin-top: 15px;
+}
+
+.config-input {
+  width: calc(100% - 20px);
+  padding: 10px;
+  margin-top: 5px;
+  border: 1px solid var(--tg-theme-hint-color, #ccc);
+  border-radius: 8px;
+  background: var(--tg-theme-bg-color, #fff);
+  color: var(--tg-theme-text-color, #222);
+}
+.config-btn {
+    background: #FFD700; /* 金色按钮 */
+    color: #333;
+    margin-top: 10px;
+    box-shadow: 0 4px 10px rgba(255, 215, 0, 0.3);
+}
+.config-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 8px rgba(255, 215, 0, 0.3);
 }
 </style>
